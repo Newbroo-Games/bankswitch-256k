@@ -1,0 +1,5 @@
+*.cmd text eol=crlf
+# byte-exact: a .jed checksum covers its text, and ROMs are binary
+*.jed -text
+*.bin binary
+hardware/gerber/* -text

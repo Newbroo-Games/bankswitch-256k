@@ -1,0 +1,4 @@
+# made by tools/fill256k.py
+*_128k.bin
+*_256k.bin
+__pycache__/
