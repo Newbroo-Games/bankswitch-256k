@@ -38,6 +38,26 @@
 ;            (the blink speed is the cue that does not depend on colour)
 ;   hold FIRE to stay on the current bank; GAME RESET clears a failure and
 ;   starts again from bank 0
+;   -DDIAG=1 (any scheme): on a wrong-bank failure (slow blink) the digits are
+;            the bank actually FOUND (its ID byte) instead of the one asked
+;            for; for a copier such as the 2600+ that mixes up the banks
+;            (bfdiag.bin).
+;   -DMAP=1  (any scheme; includes DIAG): never freezes. One bank a second,
+;            the digits are always the bank FOUND: dark blue when it is the
+;            bank asked for, ORANGE with steady digits when not (fast blink
+;            still = $F000-$F0FF wrong). Power-on and GAME RESET ask for bank
+;            0 first, so the numbers read off in order map asked -> found
+;            (bfmap.bin).
+;   FILL     (on by default for BF and DF; -DFILL=1 turns it on for the
+;            others, -DNOFILL=1 off for BF and DF): the free space in every
+;            bank (and the hotspot padding) is pseudo-random bytes seeded by
+;            the bank number, and the $F000-$F0FF patterns are EORed with
+;            the bank number, so no two banks look alike (only the code is
+;            shared). The 2600+ finds a cart's size by comparing its banks:
+;            without FILL it took the BF and DF tests' banks (4 bytes apart)
+;            for mirrors and copied one 4K bank; with it both pass there
+;            (2026-11-03). F8/F6/F4/EF/4K already passed on the 2600+
+;            without it, so their builds are unchanged.
 ;
 ; HOTSPOT..HOTSPOT+NBANKS-1 are never code.  The signature at $FFF8 lets Stella detect it.
 ;
@@ -97,10 +117,35 @@ Blink    = $8C          ; frame counter for the failure blink
 ; Constants
 ; --------------------------------------------------------------------
 
+        IFCONST MAP
+DIAG_ON         SET 1
+        ENDIF
+        IFCONST DIAG
+DIAG_ON         SET 1
+        ENDIF
+        IFCONST BF
+FILL_ON         SET 1   ; the 2600+ copies BF and DF right only when the banks differ
+        ENDIF
+        IFCONST DF
+FILL_ON         SET 1
+        ENDIF
+        IFCONST FILL
+FILL_ON         SET 1
+        ENDIF
+        IFCONST NOFILL
+FILL_ON         SET 0
+        ENDIF
+        IFNCONST FILL_ON
+FILL_ON         SET 0
+        ENDIF
         IFCONST FAST
 FRAMES_PER_BANK = 1
         ELSE
+        IFCONST MAP
+FRAMES_PER_BANK = 60    ; MAP: a second per bank, time to read each number
+        ELSE
 FRAMES_PER_BANK = 30    ; half a second per bank: 32 s a sweep (EF: 8 s)
+        ENDIF
         ENDIF
         IFCONST F8
 NBANKS          SET 2
@@ -165,14 +210,20 @@ BANKNUM SET 0
         org  BANKNUM * $1000
         rorg $F000
 
-WINBYTE SET 0                   ; two fixed patterns: the flash must answer here
+WIN1    SET ROMWIN_EOR          ; this bank's two pattern keys (WIN2 = WIN1 EOR $FF)
+        IF FILL_ON
+WIN1    SET ROMWIN_EOR ^ BANKNUM ; FILL: each bank's patterns differ too
+        ENDIF
+WIN2    SET WIN1 ^ $FF
+
+WINBYTE SET 0                  ; two fixed patterns: the flash must answer here
         REPEAT 128
-        .byte WINBYTE ^ ROMWIN_EOR
+        .byte WINBYTE ^ WIN1
 WINBYTE SET WINBYTE + 1
         REPEND
 WINBYTE SET 0
         REPEAT 128
-        .byte WINBYTE ^ ROMWIN_EOR2
+        .byte WINBYTE ^ WIN2
 WINBYTE SET WINBYTE + 1
         REPEND
 
@@ -230,7 +281,7 @@ WINBYTE SET WINBYTE + 1
         ldx #127
 .wincheck1
         txa
-        eor #ROMWIN_EOR
+        eor #WIN1
         cmp ROMWIN,x
         bne .winfail1
         dex
@@ -309,7 +360,11 @@ WINBYTE SET WINBYTE + 1
         lsr                     ; C = wrong bank
         lda Blink
         bcc .winblink
+        IFCONST MAP
+        lda #0                  ; MAP, wrong bank: steady digits on orange
+        ELSE
         and #32                 ; wrong bank: slow blink (about once a second)
+        ENDIF
         jmp .blinkset
 .winblink
         and #8                  ; flash window wrong: fast blink (about four times a second)
@@ -404,14 +459,16 @@ WINBYTE SET WINBYTE + 1
         ENDIF
         jmp .overscan
 .noreset
+        IFNCONST MAP
         lda FailKind
         bne .overscan           ; frozen on the failing bank
+        ENDIF
 
         ; --- does the flash answer in $F080-$F0FF too? ---
         ldx #127
 .wincheck2
         txa
-        eor #ROMWIN_EOR2
+        eor #WIN2
         cmp ROMWIN+128,x
         bne .winfail2
         dex
@@ -420,7 +477,9 @@ WINBYTE SET WINBYTE + 1
 .winfail2
         lda #2
         jsr .Fail
+        IFNCONST MAP
         jmp .overscan           ; frozen from now on
+        ENDIF
 .windone2
 
         inc Frame
@@ -439,6 +498,10 @@ WINBYTE SET WINBYTE + 1
         inc Pass
 .sameSweep
         stx Bank
+        IFCONST MAP
+        lda #0
+        sta FailKind            ; MAP: each bank is judged afresh
+        ENDIF
         IF NBANKS > 1
         lda HOTSPOT,x           ; switch: the next fetch comes from bank X
         ENDIF
@@ -454,6 +517,15 @@ WINBYTE SET WINBYTE + 1
         ldx FailKind
         bne .already
         ldx Bank
+        IFCONST DIAG_ON
+        cmp #1                  ; DIAG, wrong bank: show the bank actually
+        bne .keepasked          ; found (its ID byte) instead of the one asked for
+        ldx BANKID
+        cpx #100                ; two digits: anything past 99 shows as 99
+        bcc .keepasked
+        ldx #99
+.keepasked
+        ENDIF
         stx FailBank
 .already
         ora FailKind
@@ -491,6 +563,22 @@ WINBYTE SET WINBYTE + 1
         IF * > HOTSPOT
         ECHO "bank", BANKNUM, "code runs into the hotspots at", *
         ERR
+        ENDIF
+
+        IF FILL_ON
+; FILL: everything from here to the signature (the free space and the hotspot
+; padding, never run) is pseudo-random bytes seeded by the bank number, so no
+; two banks look alike to a copier that compares banks to find the cart's size
+; (the 2600+: The Realm of Riesig, whose banks all differ, copies right).
+FILLX   SET BANKNUM * 7919 + 4321
+        REPEAT $FFF8 - *
+FILLX   SET [FILLX * 25173 + 13849] & $FFFF
+FILLB   SET FILLX >> 8
+        IF FILLB == $85         ; never $85 (STA zp): Stella calls a 256K image 3E,
+FILLB   SET $84                 ; ahead of BF, on `85 3E` once and `85 3F` twice
+        ENDIF
+        .byte FILLB
+        REPEND
         ENDIF
 
 ; --------------------------------------------------------------------

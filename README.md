@@ -1,5 +1,5 @@
 # Atari 2600 bank-switching cart, 4K to 256K
-#### Last updated 10/30/2026
+#### Last updated 11/03/2026
 
 A cartridge board for Atari 2600 games from 2K up to 256K, using the
 bank-switching schemes most homebrew games use: 4K, F8 (8K), F6 (16K),
@@ -31,13 +31,17 @@ ATF22V10C):
 | F6 | 16K | a 16K game | Atari 2600+ |
 | F4 | 32K | a 32K game | Atari 2600+ |
 | EF | 64K | a 64K game | Atari 2600+ |
-| DF | 128K | the DF test ROM | Atari 2600 Jr. |
-| BF | 256K | the BF test ROM (every bank) | Atari 2600 Jr. |
+| DF | 128K | the DF test ROM | Atari 2600 Jr. and Atari 2600+ |
+| BF | 256K | the BF test ROM (every bank); a 256K batari Basic game | Atari 2600 Jr. and Atari 2600+ |
 
-**The Atari 2600+ can't run DF or BF carts.** It copies the cart and
-emulates the copy, and it reads DF and BF carts as 4K, so their test ROMs stop
-at bank 01 there. They run on an original 2600. The other five schemes run on
-both.
+**A note for the Atari 2600+:** it copies the cart and emulates the copy, and
+it works out how big the cart is by comparing its banks. Banks that are nearly
+identical look like mirrors of one bank, and it copies only 4K. The first DF
+and BF test ROMs had the same code in every bank and differed in only 4 bytes,
+so the 2600+ stopped them at once. Since 11/03/2026 the DF and BF test ROMs
+fill each bank's free space with bytes that differ from bank to bank, and both
+pass on the 2600+. A real game's banks differ anyway; this matters for test
+ROMs and demos built from one repeated bank.
 
 ## Which program for which game
 
@@ -142,7 +146,7 @@ data line.
 | Frozen at (slow blink) | Check |
 |---|---|
 | 00 | A bank line stuck high, or the reset isn't choosing bank 0 (R1, C2) |
-| 01 | No bank switching at all (R1, C2, the GAL program), or A12: GAL pin 20 to flash pin 4. On a 2600+, DF and BF always stop here (see above). |
+| 01 | No bank switching at all (R1, C2, the GAL program), or A12: GAL pin 20 to flash pin 4 |
 | 02 | A13: GAL pin 16 to flash pin 28 |
 | 04 | A14: GAL pin 15 to flash pin 29 |
 | 08 | A15: GAL pin 14 to flash pin 3 |
@@ -201,6 +205,8 @@ dasm carttest.asm -f3 -DF8=1 -of8test.bin
 
 The defines are `-DFOURK=1` (4K), `-DF8=1`, `-DF6=1`, `-DF4=1`, `-DEF=1`,
 `-DDF=1` and `-DBF=1`. The builds are identical to the ROMs in `test-roms/`.
+DF and BF fill their banks' free space with bank-specific bytes (see the note
+on the Atari 2600+ above); `-DNOFILL=1` builds them without it.
 
 ## License
 

@@ -172,10 +172,9 @@ power.
 ## The full test: BF, then the rest
 
 The 4K test proves the board runs. **BF** proves the bank wiring, since it
-uses all six bank lines. Run it on an **original 2600**: 
+uses all six bank lines. It runs on an original 2600 and on an Atari 2600+.
 
-### NOTE: the Atari 2600+ reads DF and BF test carts as 4K and stops at bank 01.
-#### (rumor has it the newer 2600+ firmware will run BF carts but I haven't tested)
+### NOTE: use the DF and BF test ROMs dated 11/03/2026 or later on a 2600+. The older ones read as 4K there and stopped at bank 01 (see the 2600+ note in `README.md`).
 
 1. Console off, cart out. Pull U2 and U1 (the extractor for U1; for U2 lift
    each end a little at a time with a small flat screwdriver).
