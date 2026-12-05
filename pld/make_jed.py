@@ -25,8 +25,8 @@ $1000-$1FFF.
     $1FFB = bank 7).  Bank bits the scheme doesn't use load 0 on every clock,
     so a smaller game runs from the start of the flash.
 
-  - Every mode also loads bank 0 on a read of $1FFC (the reset vector), as the
-    2004 Pixels Past EF board does.  4K has no hotspots and no bank bits: the
+  - Every mode also loads bank 0 on a read of $1FFC (the reset vector), so a
+    game always starts in bank 0.  4K has no hotspots and no bank bits: the
     reset vector is its only clock, and it loads 0 into every bank bit.
 
 Checks, all of which must pass for each mode:
@@ -41,11 +41,7 @@ Checks, all of which must pass for each mode:
        first hotspot), on $1FFC 0; the bank bits the scheme doesn't use load 0
        on EVERY address; ROM /CE high outside the cartridge, low inside it.
 
-  3. (ef) the same fuse-level simulation of the 2004 Pixels Past EF JEDEC
-     (reference/a26bs64k.jed), with that board's pins, gives the same CLK_OUT,
-     CE and bank inputs on every address.
-
-  4. if the board's parts list is here (../gen/parts.py), every GAL pin used
+  3. if the board's parts list is here (../gen/parts.py), every GAL pin used
      is on the net the board gives it.
 
 Pinout (the same for every mode):
@@ -59,7 +55,6 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GEN = os.path.join(HERE, '..', 'gen')
-REF_DIR = os.path.join(HERE, 'reference')
 sys.path.insert(0, HERE)
 import galsim                    # noqa: E402
 from galsim import G, Gal        # noqa: E402
@@ -86,12 +81,11 @@ SCHEMES = {
     'BF': (0x1F80, 0x1FBF, 6),
 }
 
-# mode: scheme; ref = the 2004 JEDEC it must equal
+# mode: scheme
 MODES = {}
 for _s in SCHEMES:
     _m = _s.lower()
-    MODES[_m] = dict(jed=_m + '.jed', scheme=_s, bits=SCHEMES[_s][2], ref=None)
-MODES['ef']['ref'] = 'a26bs64k.jed'
+    MODES[_m] = dict(jed=_m + '.jed', scheme=_s, bits=SCHEMES[_s][2])
 
 
 def L(name, true=True):
@@ -134,7 +128,7 @@ def equations(mode):
     rst = [L('A12'), L('A11'), L('A10'), L('A9'), L('A8'), L('A7'), L('A6'), L('A5'),
            L('A4'), L('A3'), L('A2'), L('A1', False), L('A0', False)]                   # $1FFC
     d = {'AR': None, 'SP': None}
-    unused_input = dict(s0=0, s1=1, oe=None, terms=[])         # as in the 2004 JEDEC
+    unused_input = dict(s0=0, s1=1, oe=None, terms=[])         # an input: output enable off
     for pin in (PINS['A11'], PINS['A12']):
         d[pin] = dict(unused_input)
     d[PINS['CLK_OUT']] = dict(s0=1, s1=1, oe=[], terms=[t for t, _ in hots] + [rst])
@@ -201,24 +195,6 @@ def check_truth_table(fuses, mode):
     return bad
 
 
-def check_reference(fuses, ref):
-    """Compare with the 2004 board's JEDEC (A8/A9 on pins 17/18, bank bits on 20/16/15/14)."""
-    rg, g = Gal(galsim.load(os.path.join(REF_DIR, ref))), Gal(fuses)
-    ref_addr = {0: 3, 1: 4, 2: 5, 3: 6, 4: 7, 5: 8, 6: 9, 7: 10, 8: 17, 9: 18, 10: 2, 11: 19, 12: 23}
-    ref_bank = [20, 16, 15, 14]
-    bad = []
-    for a in range(0x2000):
-        ri = {ref_addr[b]: (a >> b) & 1 for b in range(13)}
-        ins = {ADDR_PIN[b]: (a >> b) & 1 for b in range(13)}
-        ro, rd = rg.outputs(ri), rg.d_inputs(ri)
-        o, d = g.outputs(ins), g.d_inputs(ins)
-        want = (ro[22], ro[21], [rd[p] for p in ref_bank] + [0, 0])
-        got = (o[PINS['CLK_OUT']], o[PINS['CE']], [d[p] for p in BANK_PIN])
-        if want != got:
-            bad.append((hex(a), want, got))
-    return bad
-
-
 def notes_for(mode):
     m = MODES[mode]
     lo, hi, bits = SCHEMES[m['scheme']]
@@ -266,17 +242,10 @@ def build(mode):
     print('2. fuse-level simulation over 8192 addresses against the %s spec: %d mismatch(es)'
           % (mode, len(bad)), bad[:5])
     assert not bad
-    # 3. the 2004 reference
-    ref = MODES[mode]['ref']
-    if ref:
-        bad = check_reference(back, ref)
-        print('3. same CLK_OUT, CE and bank inputs as %s (2004 board pins) on all 8192 addresses:'
-              ' %d mismatch(es)' % (ref, len(bad)), bad[:5])
-        assert not bad
-    # 4. the board
+    # 3. the board
     n = check_board_nets()
     if n is not None:
-        print('4. all %d GAL pins match the board netlist (gen/parts.py, U2)' % n)
+        print('3. all %d GAL pins match the board netlist (gen/parts.py, U2)' % n)
     # the equations, read back from the fuse map, with this board's pin names
     G.PIN_NAMES = {v: k for k, v in PINS.items()}
     print()

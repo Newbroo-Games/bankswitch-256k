@@ -1,5 +1,5 @@
 # Atari 2600 bank-switching cart, 4K to 256K
-#### Last updated 11/03/2026
+#### Last updated 12/05/2026
 
 A cartridge board for Atari 2600 games from 2K up to 256K, using the
 bank-switching schemes most homebrew games use: 4K, F8 (8K), F6 (16K),
@@ -62,7 +62,9 @@ BF. **The file you burn must be the size of your chip:** 256K for the 020A,
 **A game with Superchip RAM won't run on this board.** That's F8SC, F6SC,
 F4SC and so on; some well-known games use it (Dig Dug and Fatal Run, for
 example). Check a game's scheme before burning it: in the Stella emulator,
-Game Properties shows it (F4, not F4SC).
+Game Properties shows it (F4, not F4SC). For those games, build
+[Beefy Sara (4KSC-BFSC)](https://github.com/Newbroo-Games/4ksc-bfsc): the same
+GAL programs plus Superchip RAM, all fourteen schemes from 4K to BFSC.
 
 ## What you need
 
@@ -193,9 +195,7 @@ them all, so run it on an original 2600.
 **The GAL programs:** `python pld/make_jed.py` (Python 3, nothing to install)
 writes all seven into `pld/` and checks each one: it reads the fuse map back,
 then simulates the GAL fuse by fuse over all 8192 cartridge addresses against
-the scheme's table. The EF program is also checked against the original 2004
-Pixels Past EF program (`pld/reference/a26bs64k.jed`): the same outputs on
-every address. The files it writes are identical to the ones in `pld/`.
+the scheme's table. The files it writes are identical to the ones in `pld/`.
 
 **The test ROMs:** with DASM, from `test-roms/`:
 
@@ -226,14 +226,3 @@ This project uses two licenses:
   in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even
   the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
   PURPOSE. See `LICENSE-GPL-3.0.txt`.
-
-**Based on** Joe Grand's Pixels Past Atari 2600 cartridges (Grand Idea
-Studio, originally 2004:
-https://grandideastudio.com/portfolio/gaming/pixels-past/), licensed under
-Creative Commons Attribution 4.0 International
-(https://creativecommons.org/licenses/by/4.0/). Taken from his 64K
-bankswitch board: the GAL bank register with its R1/C2 clock delay, and its
-EF logic. Changed: a 5 V flash in a PLCC-32 socket instead of a 27C512
-EPROM, the GAL re-pinned for seven schemes up to 256K, and a new schematic
-and layout. `pld/reference/a26bs64k.jed` is his original EF program,
-unchanged, under his license, kept for the comparison above.

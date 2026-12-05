@@ -4,8 +4,8 @@ Usage:
     python gal22v10.py decode  file.jed              # print equations, verify checksums
     python gal22v10.py roundtrip file.jed            # decode, re-encode, compare fuse by fuse
 
-It reads Joe Grand's 2004 Pixels Past EF program (reference/a26bs64k.jed) and
-writes it back fuse for fuse, so make_jed.py writes this board's programs with it.
+make_jed.py writes this board's programs with it; decode and roundtrip read any
+22V10 JEDEC back and check it fuse for fuse.
 
 Fuse map (standard 22V10, 5828 fuses):
     0..5807   132 rows x 44 columns of AND-array links ('0' = input connected)

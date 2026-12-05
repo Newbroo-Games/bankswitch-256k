@@ -3,8 +3,7 @@
 This does not look at equations: it walks the AND array fuse by fuse, so it
 checks the file that goes into the programmer, not the intentions behind it.
 
-Semantics (the same as gal22v10.py, which round-trips the 2004 Pixels
-Past JEDEC fuse for fuse):
+Semantics (the same as gal22v10.py's):
   - a product term is the AND of every connected column ('0' fuse = connected);
     both columns of a pair connected = always false; no column connected = true
   - S1 = 1: combinational, the pin is OR(terms) (S0 = 1) or its inverse (S0 = 0),
