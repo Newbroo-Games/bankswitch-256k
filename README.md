@@ -63,7 +63,7 @@ BF. **The file you burn must be the size of your chip:** 256K for the 020A,
 F4SC and so on; some well-known games use it (Dig Dug and Fatal Run, for
 example). Check a game's scheme before burning it: in the Stella emulator,
 Game Properties shows it (F4, not F4SC). For those games, build
-[Beefy Sara (4KSC-BFSC)](https://github.com/Newbroo-Games/4ksc-bfsc): the same
+[Beefy Sara (4KSC-BFSC)](https://github.com/Newbroo-Games/beefy-sara): the same
 GAL programs plus Superchip RAM, all fourteen schemes from 4K to BFSC.
 
 ## What you need
